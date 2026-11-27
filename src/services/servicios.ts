@@ -1,9 +1,9 @@
 import { API_URL } from "@/src/constants/constants";
-import { ContenidoAudiovisual } from "@/src/data/contenidoAudiovisual";
+import { IContenidoAudiovisual } from "@/src/data/contenidoAudiovisual";
 import { ITipoContenidoAudiovisual } from "@/src/data/tiposContenidoAudiovisual";
 import { IGeneroContenidoAudiovisual } from "@/src/data/generosContenidoAudiovisual";
 
-export async function getContenidos(): Promise<ContenidoAudiovisual[]> {
+export async function getContenidos(): Promise<IContenidoAudiovisual[]> {
   const res = await fetch(`${API_URL}/contenidos`);
   if (!res.ok) {
     console.error("DETAILS:", await res.text());
