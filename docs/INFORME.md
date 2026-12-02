@@ -1,8 +1,8 @@
 # Pixdex — Trabajo final
 
-**Materia:** _[completar]_
-**Año de cursada:** _[completar]_
-**Alumno/a:** _[completar]_
+**Materia:** Taller de Nuevas Tecnologías
+**Año de cursada:** 2026
+**Alumno:** Tiago Cárdenas
 
 ---
 
