@@ -1,57 +1,71 @@
-import { TouchableOpacity, View, StyleSheet } from 'react-native';
+import { TouchableOpacity, View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { TextPressStart2P } from "./Font";
 import { Colors } from "@/src/constants/constants";
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Props = {
-  icon: keyof typeof Ionicons.glyphMap | any; // kept 'or any' as per original, though could be refined
   text: string;
   onPress: () => void;
+  icon?: keyof typeof Ionicons.glyphMap;
   size?: number;
-  borderTopLeftColor: string;
-  borderBottomRightColor: string;
+  textSize?: number;
+  backgroundColor?: string;
+  borderTopLeftColor?: string;
+  borderBottomRightColor?: string;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
 };
 
 export const ActionButton = ({
-  icon,
   text,
   onPress,
+  icon,
   size = 16,
-  borderTopLeftColor,
-  borderBottomRightColor,
-}: Props) => {
-  return (
-    <SafeAreaView>
-      <TouchableOpacity style={[
-          styles.button,
-          {
-            borderTopColor: borderTopLeftColor,
-            borderLeftColor: borderTopLeftColor,
-            borderRightColor: borderBottomRightColor,
-            borderBottomColor: borderBottomRightColor,
-          },
-        ]} onPress={onPress} activeOpacity={0.8}>
-        <View style={styles.content}>
-          <Ionicons name={icon} size={size} color="white" />
-          <TextPressStart2P style={styles.text}>{text}</TextPressStart2P>
-        </View>
-      </TouchableOpacity>
-    </SafeAreaView>
-
-  );
-};
+  textSize = 12,
+  backgroundColor = Colors.purpura,
+  borderTopLeftColor = Colors.purpuraClaro,
+  borderBottomRightColor = Colors.purpuraOscuro,
+  disabled = false,
+  style,
+}: Props) => (
+  <TouchableOpacity
+    style={[
+      styles.button,
+      {
+        backgroundColor,
+        borderTopColor: borderTopLeftColor,
+        borderLeftColor: borderTopLeftColor,
+        borderRightColor: borderBottomRightColor,
+        borderBottomColor: borderBottomRightColor,
+      },
+      disabled && styles.disabled,
+      style,
+    ]}
+    onPress={onPress}
+    disabled={disabled}
+    activeOpacity={0.8}
+    accessibilityRole="button"
+    accessibilityLabel={text}
+  >
+    <View style={styles.content}>
+      {icon && <Ionicons name={icon} size={size} color="white" />}
+      <TextPressStart2P style={[styles.text, { fontSize: textSize }]}>{text}</TextPressStart2P>
+    </View>
+  </TouchableOpacity>
+);
 
 const styles = StyleSheet.create({
   button: {
-    backgroundColor: Colors.purpura,
     paddingVertical: 10,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     borderWidth: 2,
     alignSelf: 'flex-start',
+  },
+  disabled: {
+    opacity: 0.5,
   },
   content: {
     flexDirection: 'row',
@@ -60,7 +74,6 @@ const styles = StyleSheet.create({
   },
   text: {
     color: '#fff',
-    fontSize: 12,
     includeFontPadding: false,
     textAlignVertical: 'center',
   },

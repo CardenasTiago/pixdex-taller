@@ -1,11 +1,11 @@
-// src/navigation/routes.ts
 import { Href } from "expo-router";
 
-export const ROUTES: Record<string, Href> = {
+export const ROUTES = {
     HOME: "/",
     DETAIL: "/detail/",
+    /** Mejores puntajes del ahorcado (desde ahí se inicia el juego). */
     HANGMAN: "/hangman",
     HANGMANGAME: "/hangmangame",
     LOGIN: "/login",
-    REGISTER: "/register"
-}
+    REGISTER: "/register",
+} as const satisfies Record<string, Href | string>;

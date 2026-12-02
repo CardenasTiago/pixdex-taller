@@ -9,4 +9,5 @@ export const Colors = {
     gris: '#4A3D70'
 };
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL;
+// Base de las rutas "+api". En web puede quedar vacía (mismo origen).
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "";

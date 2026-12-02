@@ -1,88 +1,73 @@
-import { View, StyleSheet, Dimensions } from "react-native";
-import { TextPressStart2P } from "@/src/components/Font";
-import { Colors } from "@/src/constants/constants";
-import { ActionButton } from "@/src/components/ActionButton";
-import { SafeAreaView } from "react-native-safe-area-context";
+import React from "react";
+import { Alert, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
+import { TextPressStart2P } from "@/src/components/Font";
+import { ActionButton } from "@/src/components/ActionButton";
+import { Colors } from "@/src/constants/constants";
 import { ROUTES } from "@/src/navigation/routes";
-import { signOut, getCurrentUser } from "@/src/services/auth";
-import React, { useEffect, useState } from "react";
-import { User } from "@supabase/supabase-js";
-
-const { width } = Dimensions.get("window");
-const isSmallDevice = width < 375;
-const isMediumDevice = width >= 375 && width < 768;
-const isLargeDevice = width >= 768 && width < 1024;
+import { useAuth } from "@/src/context/authContext";
 
 type Props = {
     onFilterPress: () => void;
+    /** Cantidad de filtros aplicados, para mostrarla en el botón. */
+    filtrosActivos?: number;
 };
 
-export function Navbar({ onFilterPress }: Props) {
+export function Navbar({ onFilterPress, filtrosActivos = 0 }: Props) {
     const router = useRouter();
-    const [user, setUser] = useState<User | null>(null);
-
-    useEffect(() => {
-        const fetchUser = async () => {
-            const currentUser = await getCurrentUser();
-            setUser(currentUser);
-        };
-        fetchUser();
-    }, []);
+    const { session, loading, signOut } = useAuth();
 
     const handleAuthAction = async () => {
-        if (user) {
-            await signOut();
-            setUser(null);
-            router.replace(ROUTES.LOGIN as any);
-        } else {
-            router.push(ROUTES.LOGIN as any);
+        if (!session) {
+            router.push(ROUTES.LOGIN);
+            return;
         }
+        const error = await signOut();
+        if (error) Alert.alert("Error al cerrar sesión", error);
     };
 
     return (
-        <SafeAreaView>
-            <View style={styles.navbar}>
-                <TextPressStart2P style={styles.title}>Pixdex</TextPressStart2P>
-                <View style={styles.buttonsContainer}>
+        <View style={styles.navbar}>
+            <TextPressStart2P style={styles.title}>Pixdex</TextPressStart2P>
+            <View style={styles.buttonsContainer}>
+                <ActionButton
+                    icon="filter"
+                    text={filtrosActivos > 0 ? `FILTRAR (${filtrosActivos})` : "FILTRAR"}
+                    onPress={onFilterPress}
+                    size={14}
+                    textSize={10}
+                />
+                {!loading && (
                     <ActionButton
-                        icon="settings"
-                        text="FILTRAR"
-                        onPress={onFilterPress}
-                        size={isSmallDevice ? 14 : isMediumDevice ? 16 : 18}
-                        borderTopLeftColor={Colors.purpuraClaro}
-                        borderBottomRightColor={Colors.purpuraOscuro}
-                    />
-                    <ActionButton
-                        icon={user ? "log-out" : "person"}
-                        text={user ? "LOGOUT" : "LOGIN"}
+                        icon={session ? "log-out" : "person"}
+                        text={session ? "CERRAR SESIÓN" : "INICIAR SESIÓN"}
                         onPress={handleAuthAction}
-                        size={isSmallDevice ? 14 : isMediumDevice ? 16 : 18}
-                        borderTopLeftColor={Colors.purpuraClaro}
-                        borderBottomRightColor={Colors.purpuraOscuro}
+                        size={14}
+                        textSize={10}
                     />
-                </View>
+                )}
             </View>
-        </SafeAreaView>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
     navbar: {
         flexDirection: "row",
+        flexWrap: "wrap",
         justifyContent: "space-between",
         alignItems: "center",
-        paddingHorizontal: 3,
-        marginLeft: 15,
-        marginRight: 15,
+        gap: 10,
+        paddingHorizontal: 6,
+        paddingVertical: 12,
     },
     buttonsContainer: {
         flexDirection: "row",
+        flexWrap: "wrap",
         gap: 8,
     },
     title: {
-        fontSize: isSmallDevice ? 16 : isMediumDevice ? 18 : isLargeDevice ? 24 : 22,
-        fontFamily: "PressStart2P",
+        fontSize: 22,
         color: Colors.purpura,
     },
 });

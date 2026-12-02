@@ -1,78 +1,80 @@
-// ContentProvider.tsx
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { IContenidoAudiovisual } from '@/src/data/contenidoAudiovisual';
-import { ITipoContenidoAudiovisual } from '@/src/data/tiposContenidoAudiovisual';
-import { IGeneroContenidoAudiovisual } from '@/src/data/generosContenidoAudiovisual';
-import { getContenidos, getTipos, getGeneros, ITiposDict } from '@/src/services/servicios';
-
-// Nuevo tipo agrupado
-type ContenidosPorTipo = Record<number, IContenidoAudiovisual[]>;
+import React, { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { IContenidoAudiovisual } from "@/src/data/contenidoAudiovisual";
+import { ITipoContenidoAudiovisual } from "@/src/data/tiposContenidoAudiovisual";
+import { IGeneroContenidoAudiovisual } from "@/src/data/generosContenidoAudiovisual";
+import { getContenidos, getGeneros, getTipos } from "@/src/services/servicios";
 
 interface ContentContextType {
-  contenidos: ContenidosPorTipo;
+  contenidos: IContenidoAudiovisual[];
   tipos: ITipoContenidoAudiovisual[];
   generos: IGeneroContenidoAudiovisual[];
-  tiposDict: ITiposDict;
+  loading: boolean;
+  error: string | null;
   refreshAll: () => Promise<void>;
+  getContenido: (id: number) => IContenidoAudiovisual | undefined;
+  getTipo: (id: number) => ITipoContenidoAudiovisual | undefined;
+  getNombresGeneros: (ids: number[]) => string[];
 }
 
-// Crear el contexto
 const ContentContext = createContext<ContentContextType | undefined>(undefined);
 
-interface ContentProviderProps {
-  children: ReactNode;
-}
-
-export const ContentProvider: React.FC<ContentProviderProps> = ({ children }) => {
-  const [contenidos, setContenidos] = useState<ContenidosPorTipo>({});
+export const ContentProvider = ({ children }: { children: ReactNode }) => {
+  const [contenidos, setContenidos] = useState<IContenidoAudiovisual[]>([]);
   const [tipos, setTipos] = useState<ITipoContenidoAudiovisual[]>([]);
   const [generos, setGeneros] = useState<IGeneroContenidoAudiovisual[]>([]);
-  const [tiposDict, setTiposDict] = useState<ITiposDict>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-const loadContenidos = async () => {
-  const data = await getContenidos(); 
-  const agrupado: ContenidosPorTipo = data.reduce((acc, item) => {
-    if (!acc[item.tipoId]) acc[item.tipoId] = [];
-    acc[item.tipoId].push(item);
-    return acc;
-  }, {} as ContenidosPorTipo);
-  setContenidos(agrupado);
-};
-
-  const loadTipos = async () => {
-    const data = await getTipos();
-    setTipos(data);
-    const dict = data.reduce((acc, tipo) => {
-      acc[tipo.id] = tipo;
-      return acc;
-    }, {} as ITiposDict);
-    setTiposDict(dict);
-  };
-
-  const loadGeneros = async () => {
-    const data = await getGeneros();
-    setGeneros(data);
-  };
-
-  const refreshAll = async () => {
-    await Promise.all([loadContenidos(), loadTipos(), loadGeneros()]);
-  };
+  const refreshAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [nuevosContenidos, nuevosTipos, nuevosGeneros] = await Promise.all([
+        getContenidos(),
+        getTipos(),
+        getGeneros(),
+      ]);
+      setContenidos(nuevosContenidos);
+      setTipos(nuevosTipos);
+      setGeneros(nuevosGeneros);
+    } catch (e) {
+      console.error(e);
+      setError("No se pudieron cargar los contenidos");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     refreshAll();
-  }, []);
+  }, [refreshAll]);
 
-  return (
-    <ContentContext.Provider value={{ contenidos, tipos, generos, tiposDict, refreshAll }}>
-      {children}
-    </ContentContext.Provider>
-  );
+  const value = useMemo<ContentContextType>(() => {
+    const contenidosPorId = new Map(contenidos.map((c) => [c.id, c]));
+    const tiposPorId = new Map(tipos.map((t) => [t.id, t]));
+    const generosPorId = new Map(generos.map((g) => [g.id, g.nombre]));
+
+    return {
+      contenidos,
+      tipos,
+      generos,
+      loading,
+      error,
+      refreshAll,
+      getContenido: (id) => contenidosPorId.get(id),
+      getTipo: (id) => tiposPorId.get(id),
+      getNombresGeneros: (ids) =>
+        ids.map((id) => generosPorId.get(id)).filter((nombre): nombre is string => !!nombre),
+    };
+  }, [contenidos, tipos, generos, loading, error, refreshAll]);
+
+  return <ContentContext.Provider value={value}>{children}</ContentContext.Provider>;
 };
 
 export const useContent = (): ContentContextType => {
   const context = useContext(ContentContext);
   if (!context) {
-    throw new Error('useContent debe ser usado dentro de un ContentProvider');
+    throw new Error("useContent debe ser usado dentro de un ContentProvider");
   }
   return context;
 };

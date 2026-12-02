@@ -1,86 +1,67 @@
 import React from "react";
-import { View, StyleSheet, FlatList } from "react-native";
+import { FlatList, StyleSheet, View } from "react-native";
 import { Card } from "@/src/components/Cards";
 import { TextPressStart2P } from "@/src/components/Font";
 import { Colors } from "@/src/constants/constants";
-import { useContent } from "@/src/context/contentContext";
 import { IContenidoAudiovisual } from "@/src/data/contenidoAudiovisual";
 
 type CardScrollProps = {
-    tipoId: number;
-    filterFunction?: (items: IContenidoAudiovisual[]) => IContenidoAudiovisual[];
+    titulo: string;
+    contenidos: IContenidoAudiovisual[];
 };
 
-export const CardScroll = ({ tipoId, filterFunction }: CardScrollProps) => {
-    const { contenidos, tipos } = useContent();
-
-    let data = contenidos[tipoId] || [];
-
-    if (filterFunction) {
-        data = filterFunction(data);
-    }
-
-    const tipo = tipos.find(t => t.id === tipoId);
-    if (!tipo) return null;
-
-    const title = tipo.plural.toUpperCase();
-
-    if (data.length === 0) return null;
-
-    return (
-        <View style={styles.audiovisuales}>
-            <View style={styles.categoriaSerieContainer}>
-                <View style={styles.categoria}>
-                    <TextPressStart2P style={styles.categoriaText}>{title}</TextPressStart2P>
-                </View>
-            </View>
-            <View style={styles.borde}>
-                <FlatList
-                    horizontal
-                    data={data}
-                    renderItem={({ item }) => <Card id={item.id} />}
-                    keyExtractor={(item) => `${tipoId}-${item.id}`}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.horizontalScrollContent}
-                />
+/** Lista horizontal de contenidos de un tipo (series, películas o animes). */
+export const CardScroll = ({ titulo, contenidos }: CardScrollProps) => (
+    <View style={styles.container}>
+        <View style={styles.labelContainer}>
+            <View style={styles.label}>
+                <TextPressStart2P style={styles.labelText}>{titulo.toUpperCase()}</TextPressStart2P>
             </View>
         </View>
-    );
-};
+        <View style={styles.border}>
+            <FlatList
+                horizontal
+                data={contenidos}
+                renderItem={({ item }) => <Card contenido={item} />}
+                keyExtractor={(item) => String(item.id)}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.listContent}
+            />
+        </View>
+    </View>
+);
 
 const styles = StyleSheet.create({
-    audiovisuales: {
+    container: {
         width: '100%',
         marginBottom: 20,
     },
-    categoriaSerieContainer: {
+    labelContainer: {
         paddingHorizontal: 20,
         marginBottom: -15,
         zIndex: 1,
     },
-    categoria: {
+    label: {
         backgroundColor: Colors.purpura,
         borderWidth: 2,
         borderColor: Colors.purpuraClaro,
         height: 32,
         justifyContent: "center",
         alignSelf: 'flex-start',
-        padding: 5
+        padding: 5,
     },
-    categoriaText: {
+    labelText: {
         color: "white",
         fontSize: 11,
         textAlign: "center",
-        paddingVertical: 4,
     },
-    borde: {
+    border: {
         borderColor: Colors.grisOscuro,
         borderWidth: 4,
         height: 400,
-        marginHorizontal: 10,
         paddingTop: 20,
     },
-    horizontalScrollContent: {
+    listContent: {
         paddingHorizontal: 10,
         paddingBottom: 15,
     },

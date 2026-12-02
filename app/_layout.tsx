@@ -1,22 +1,24 @@
 import { Stack } from "expo-router";
-import { View } from "react-native";
-import { HangmanProvider } from "../src/context/hangmanContext";
-import { ContentProvider } from "../src/context/contentContext";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider } from "@/src/context/authContext";
+import { ContentProvider } from "@/src/context/contentContext";
+import { Colors } from "@/src/constants/constants";
 
 export default function RootLayout() {
     return (
-        <ContentProvider>
-            <HangmanProvider>
-                <View style={{ flex: 1 }}>
+        <SafeAreaProvider>
+            <AuthProvider>
+                <ContentProvider>
+                    <StatusBar style="light" />
                     <Stack
                         screenOptions={{
                             headerShown: false,
-                            headerBackButtonDisplayMode: "minimal",
-                            headerTitleAlign: "center",
+                            contentStyle: { backgroundColor: Colors.fondo },
                         }}
                     />
-                </View>
-            </HangmanProvider>
-        </ContentProvider>
+                </ContentProvider>
+            </AuthProvider>
+        </SafeAreaProvider>
     );
 }

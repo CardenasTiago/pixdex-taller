@@ -1,68 +1,58 @@
-import { Text, View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { TextPressStart2P } from "@/src/components/Font";
 import { Colors } from "@/src/constants/constants";
-import { useRouter } from 'expo-router';
-import { ROUTES } from '../navigation/routes';
 
 interface Props {
     title: string;
     description: string;
     color: 'purple' | 'green';
+    onPress?: () => void;
 }
 
 const padding = Platform.OS === 'ios' ? 14 : 12;
 
-export const GameCard = ({ title, description, color }: Props) => {
-    const router = useRouter();
-    const boxStyle = color === 'purple' ? styles.purpleBox : styles.greenBox;
-
-    const handlePress = () => {
-        if (title === "Desafío del Ahorcado") {
-            router.push(ROUTES.HANGMAN);
-        } else {
-            // Aquí puedes agregar navegación para otros juegos
-            console.log(`Navigating to ${title}`);
-        }
-    };
-
-    return (
-        <TouchableOpacity style={styles.gameBox} onPress={handlePress}>
-            <View style={boxStyle}>
-                <View style={styles.contentContainer}>
-                    <TextPressStart2P style={styles.gameTitle}>{title}</TextPressStart2P>
-                    <Text style={styles.gameDescription}>{description}</Text>
-                </View>
-                <View style={styles.buttonContainer}>
-                    <TextPressStart2P style={styles.playText}>Jugar</TextPressStart2P>
-                </View>
+/** Banner de un juego en el home. */
+export const GameCard = ({ title, description, color, onPress }: Props) => (
+    <TouchableOpacity
+        style={styles.gameBox}
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+    >
+        <View style={[styles.box, color === 'purple' ? styles.purpleBox : styles.greenBox]}>
+            <View style={styles.contentContainer}>
+                <TextPressStart2P style={styles.gameTitle}>{title}</TextPressStart2P>
+                <Text style={styles.gameDescription}>{description}</Text>
             </View>
-        </TouchableOpacity>
-    );
-};
+            <View style={styles.buttonContainer}>
+                <TextPressStart2P style={styles.playText}>{onPress ? 'Jugar' : 'Próximamente'}</TextPressStart2P>
+            </View>
+        </View>
+    </TouchableOpacity>
+);
 
 const styles = StyleSheet.create({
     gameBox: {
         width: "48.5%",
         marginBottom: 10,
     },
+    box: {
+        borderWidth: 3,
+        padding,
+        minHeight: 160,
+    },
     purpleBox: {
         backgroundColor: Colors.purpura,
-        borderWidth: 3,
         borderColor: Colors.purpuraOscuro,
-        padding,
-        height: 160,
-        position: "relative",
     },
     greenBox: {
         backgroundColor: Colors.verde,
-        borderWidth: 3,
         borderColor: Colors.purpura,
-        padding,
-        height: 160,
-        position: "relative",
     },
     contentContainer: {
-        height: "80%",
+        flex: 1,
+        marginBottom: 24,
     },
     buttonContainer: {
         position: "absolute",
@@ -71,8 +61,8 @@ const styles = StyleSheet.create({
     },
     gameTitle: {
         color: "white",
-        fontSize: 18,
-        fontFamily: "PressStart2P",
+        fontSize: 14,
+        lineHeight: 20,
         marginBottom: 8,
     },
     gameDescription: {
@@ -81,7 +71,6 @@ const styles = StyleSheet.create({
     },
     playText: {
         color: "white",
-        fontFamily: "PressStart2P",
-        fontSize: 12,
+        fontSize: 10,
     },
 });

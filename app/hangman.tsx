@@ -1,3 +1,3 @@
-import { HangmanStart } from "@/src/screens/HangmanStart";
+import { LeaderboardScreen } from "@/src/screens/LeaderboardScreen";
 
-export default HangmanStart;
+export default LeaderboardScreen;

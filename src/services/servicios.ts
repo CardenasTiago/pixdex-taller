@@ -3,32 +3,14 @@ import { IContenidoAudiovisual } from "@/src/data/contenidoAudiovisual";
 import { ITipoContenidoAudiovisual } from "@/src/data/tiposContenidoAudiovisual";
 import { IGeneroContenidoAudiovisual } from "@/src/data/generosContenidoAudiovisual";
 
-export async function getContenidos(): Promise<IContenidoAudiovisual[]> {
-  const res = await fetch(`${API_URL}/contenidos`);
+async function getJson<T>(ruta: string): Promise<T> {
+  const res = await fetch(`${API_URL}${ruta}`);
   if (!res.ok) {
-    console.error("DETAILS:", await res.text());
-    throw new Error(`Error ${res.status} al obtener contenidos`);
+    throw new Error(`Error ${res.status} al obtener ${ruta}`);
   }
-  const json = await res.json();
-  return json;
+  return res.json() as Promise<T>;
 }
 
-export async function getTipos(): Promise<ITipoContenidoAudiovisual[]> {
-  const responseTipos = await fetch(`${API_URL}/tipos`);
-  if (!responseTipos.ok) {
-    throw new Error("Error al obtener tipos");
-  }
-  const tipos: ITipoContenidoAudiovisual[] = await responseTipos.json();
-  return tipos;
-}
-
-export async function getGeneros(): Promise<IGeneroContenidoAudiovisual[]> {
-  const responseGeneros = await fetch(`${API_URL}/generos`);
-  if (!responseGeneros.ok) {
-    throw new Error("Error al obtener generos");
-  }
-  const generos: IGeneroContenidoAudiovisual[] = await responseGeneros.json();
-  return generos;
-}
-
-export type ITiposDict = Record<number, ITipoContenidoAudiovisual>;
+export const getContenidos = () => getJson<IContenidoAudiovisual[]>("/contenidos");
+export const getTipos = () => getJson<ITipoContenidoAudiovisual[]>("/tipos");
+export const getGeneros = () => getJson<IGeneroContenidoAudiovisual[]>("/generos");

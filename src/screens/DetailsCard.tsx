@@ -1,10 +1,11 @@
 import React from "react";
-import { View, StyleSheet, SafeAreaView, ScrollView } from "react-native";
+import { View, StyleSheet, ScrollView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { TextPressStart2P } from "@/src/components/Font";
-import { contenidosAudiovisuales } from "@/src/data/contenidoAudiovisual";
-import { tiposContenidoAudiovisual } from "@/src/data/tiposContenidoAudiovisual";
-import { generosContenidoAudiovisual } from "@/src/data/generosContenidoAudiovisual";
+import { StatusMessage } from "@/src/components/StatusMessage";
+import { useContent } from "@/src/context/contentContext";
+import { ROUTES } from "@/src/navigation/routes";
 import { ActionButton } from "@/src/components/ActionButton";
 import { Label } from "@/src/components/Label";
 import { Image } from "expo-image";
@@ -14,30 +15,34 @@ type Props = { cardId: number };
 
 export const DetailsCard = ({ cardId }: Props) => {
   const router = useRouter();
+  const { loading, error, refreshAll, getContenido, getTipo, getNombresGeneros } = useContent();
 
-  const contenido = contenidosAudiovisuales.find((c) => c.id === cardId);
-  if (!contenido) {
+  const volver = () => (router.canGoBack() ? router.back() : router.replace(ROUTES.HOME));
+
+  const contenido = getContenido(cardId);
+  if (loading || error || !contenido) {
     return (
       <SafeAreaView style={styles.container}>
-        <TextPressStart2P style={styles.error}>Contenido no encontrado</TextPressStart2P>
+        <StatusMessage
+          loading={loading}
+          message={error ?? "Contenido no encontrado"}
+          actionText={error ? "REINTENTAR" : "VOLVER"}
+          onAction={error ? refreshAll : volver}
+        />
       </SafeAreaView>
     );
   }
 
-  const tipo = tiposContenidoAudiovisual.find((t) => t.id === contenido.tipoId);
-  const generos = contenido.generos
-    .map((id) => generosContenidoAudiovisual.find((g) => g.id === id)?.nombre)
-    .filter(Boolean) as string[];
+  const tipo = getTipo(contenido.tipoId);
+  const generos = getNombresGeneros(contenido.generos);
 
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <ActionButton
           icon="arrow-back"
-          text="BACK"
-          onPress={() => router.back()}
-          size={18}
-          borderTopLeftColor={Colors.purpuraClaro} borderBottomRightColor={Colors.purpuraOscuro}
+          text="VOLVER"
+          onPress={volver}
         />
         <View style={styles.border}>
           <View style={styles.card}>
@@ -80,7 +85,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   scroll: { flexGrow: 1, padding: 16, paddingBottom: 24 },
-  error: { color: "#FF5555", textAlign: "center", fontSize: 16 },
   card: {
     overflow: "hidden",
     backgroundColor: Colors.grisOscuro + "30",

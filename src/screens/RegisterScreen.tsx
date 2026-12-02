@@ -1,90 +1,124 @@
 import React, { useState } from "react";
-import { View, StyleSheet, TextInput, Dimensions, ScrollView, SafeAreaView } from "react-native";
-import { TextPressStart2P } from "@/src/components/Font";
-import { Colors } from "@/src/constants/constants";
-import { ActionButton } from "@/src/components/ActionButton";
+import { ActivityIndicator, ScrollView, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { TextPressStart2P } from "@/src/components/Font";
+import { ActionButton } from "@/src/components/ActionButton";
+import { FormField, FormMessage } from "@/src/components/FormField";
+import { Colors } from "@/src/constants/constants";
+import { ROUTES } from "@/src/navigation/routes";
+import { isUsernameTaken, signUp } from "@/src/services/auth";
+import { authStyles as styles } from "@/src/styles/authStyles";
 
-import { signUp } from "@/src/services/auth";
-import { Alert } from "react-native";
+const USERNAME_VALIDO = /^[A-Za-z0-9_.-]{3,20}$/;
 
-const { width } = Dimensions.get("window");
-const isSmallDevice = width < 375;
-const isMediumDevice = width >= 375 && width < 768;
+function validar(username: string, email: string, password: string): string | null {
+    if (!username.trim() || !email.trim() || !password) return "Completá todos los campos";
+    if (!USERNAME_VALIDO.test(username.trim())) {
+        return "El usuario debe tener entre 3 y 20 letras, números, punto, guion o guion bajo";
+    }
+    if (password.length < 6) return "La contraseña debe tener al menos 6 caracteres";
+    return null;
+}
 
 export function RegisterScreen() {
+    const router = useRouter();
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const router = useRouter();
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [info, setInfo] = useState<string | null>(null);
 
     const handleRegister = async () => {
-        if (!email || !password || !username) {
-            Alert.alert("Error", "Por favor completa todos los campos");
+        const errorValidacion = validar(username, email, password);
+        if (errorValidacion) {
+            setError(errorValidacion);
             return;
         }
-        const { data, error } = await signUp(email, password, username);
-        if (!error) {
-            Alert.alert("Éxito", "Por favor verifica tu email");
-            router.back();
+
+        setLoading(true);
+        setError(null);
+        try {
+            if (await isUsernameTaken(username)) {
+                setError("Ese nombre de usuario ya está en uso");
+                return;
+            }
+            const result = await signUp(email, password, username);
+            if (result.error) {
+                setError(result.error);
+            } else if (result.needsConfirmation) {
+                setInfo("¡Cuenta creada! Revisá tu email para confirmarla y después iniciá sesión.");
+            } else {
+                // Registro con sesión iniciada: volver al inicio.
+                router.dismissTo(ROUTES.HOME);
+            }
+        } catch (e) {
+            setError(e instanceof Error ? e.message : "No se pudo completar el registro");
+        } finally {
+            setLoading(false);
         }
     };
 
     return (
         <SafeAreaView style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scrollContent}>
+            <View style={styles.header}>
+                <ActionButton icon="arrow-back" text="VOLVER" onPress={() => router.back()} />
+            </View>
+            <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
                 <TextPressStart2P style={styles.title}>CREAR CUENTA</TextPressStart2P>
 
                 <View style={styles.form}>
-                    <TextPressStart2P style={styles.label}>USUARIO</TextPressStart2P>
-                    <TextInput
-                        style={styles.input}
+                    <FormField
+                        label="USUARIO"
                         placeholder="pixel_master"
-                        placeholderTextColor={Colors.gris}
                         value={username}
                         onChangeText={setUsername}
-                        autoCapitalize="none"
+                        maxLength={20}
+                        textContentType="username"
+                        editable={!loading}
                     />
-
-                    <TextPressStart2P style={[styles.label, { marginTop: 20 }]}>EMAIL</TextPressStart2P>
-                    <TextInput
-                        style={styles.input}
+                    <FormField
+                        label="EMAIL"
                         placeholder="tu@email.com"
-                        placeholderTextColor={Colors.gris}
                         value={email}
                         onChangeText={setEmail}
                         keyboardType="email-address"
-                        autoCapitalize="none"
+                        textContentType="emailAddress"
+                        editable={!loading}
                     />
-
-                    <TextPressStart2P style={[styles.label, { marginTop: 20 }]}>CONTRASEÑA</TextPressStart2P>
-                    <TextInput
-                        style={styles.input}
-                        placeholder="********"
-                        placeholderTextColor={Colors.gris}
+                    <FormField
+                        label="CONTRASEÑA"
+                        placeholder="mínimo 6 caracteres"
                         value={password}
                         onChangeText={setPassword}
                         secureTextEntry
+                        textContentType="newPassword"
+                        editable={!loading}
+                        onSubmitEditing={handleRegister}
                     />
 
+                    <FormMessage text={error} />
+                    <FormMessage text={info} type="info" />
+
                     <View style={styles.buttonWrapper}>
-                        <ActionButton
-                            icon="person-add"
-                            text="REGISTRARSE"
-                            onPress={handleRegister}
-                            borderTopLeftColor={Colors.purpuraClaro}
-                            borderBottomRightColor={Colors.purpuraOscuro}
-                        />
+                        {loading ? (
+                            <ActivityIndicator size="large" color={Colors.purpura} />
+                        ) : (
+                            <ActionButton icon="person-add" text="REGISTRARSE" onPress={handleRegister} style={styles.centered} />
+                        )}
                     </View>
 
                     <View style={styles.footer}>
-                        <TextPressStart2P style={styles.footerText}>¿Ya tienes cuenta?</TextPressStart2P>
+                        <TextPressStart2P style={styles.footerText}>¿Ya tenés cuenta?</TextPressStart2P>
                         <ActionButton
                             icon="log-in-outline"
                             text="IR AL LOGIN"
                             onPress={() => router.back()}
-                            borderTopLeftColor={Colors.gris}
-                            borderBottomRightColor={Colors.grisOscuro}
+                            backgroundColor={Colors.grisOscuro}
+                            borderTopLeftColor="#666"
+                            borderBottomRightColor="#222"
+                            style={styles.centered}
                         />
                     </View>
                 </View>
@@ -92,58 +126,3 @@ export function RegisterScreen() {
         </SafeAreaView>
     );
 }
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: Colors.fondo,
-    },
-    scrollContent: {
-        flexGrow: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 20,
-    },
-    title: {
-        fontSize: isSmallDevice ? 18 : isMediumDevice ? 22 : 26,
-        color: Colors.purpura,
-        marginBottom: 40,
-        textAlign: "center",
-    },
-    form: {
-        width: "100%",
-        maxWidth: 400,
-    },
-    label: {
-        fontSize: isSmallDevice ? 10 : 12,
-        color: Colors.purpuraClaro,
-        marginBottom: 8,
-    },
-    input: {
-        borderWidth: 2,
-        borderColor: Colors.purpuraClaro,
-        borderRadius: 4,
-        paddingHorizontal: 12,
-        paddingVertical: 12,
-        fontFamily: "PressStart2P-Regular",
-        color: "#FFF",
-        backgroundColor: "rgba(110, 89, 165, 0.1)",
-    },
-    buttonWrapper: {
-        marginTop: 30,
-        alignItems: "center",
-    },
-    footer: {
-        marginTop: 40,
-        alignItems: "center",
-        borderTopWidth: 1,
-        borderTopColor: Colors.grisOscuro,
-        paddingTop: 20,
-    },
-    footerText: {
-        fontSize: 10,
-        color: Colors.gris,
-        marginBottom: 15,
-        textAlign: "center",
-    }
-});

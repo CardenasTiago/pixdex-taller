@@ -1,308 +1,136 @@
-import React, { useState, useEffect } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  TouchableOpacity,
-  SafeAreaView,
-  Modal,
-  TextInput,
-  Alert,
-  Image
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { Image } from "expo-image";
+import { ActionButton } from "@/src/components/ActionButton";
 import { TextPressStart2P } from "@/src/components/Font";
+import { StatusMessage } from "@/src/components/StatusMessage";
+import { Hearts } from "@/src/components/hangman/Hearts";
+import { TitleDisplay } from "@/src/components/hangman/TitleDisplay";
+import { GuessTitleModal } from "@/src/components/hangman/GuessTitleModal";
+import { LetterPickerModal } from "@/src/components/hangman/LetterPickerModal";
+import { EstadoGuardado, GameOverModal } from "@/src/components/hangman/GameOverModal";
 import { Colors } from "@/src/constants/constants";
-import { useHangman } from '../context/hangmanContext';
-import { ROUTES } from '../navigation/routes';
-import { ActionButton } from '../components/ActionButton';
-
-const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+import { useAuth } from "@/src/context/authContext";
+import { useContent } from "@/src/context/contentContext";
+import { useHangmanGame } from "@/src/hooks/useHangmanGame";
+import { ROUTES } from "@/src/navigation/routes";
+import { guardarPuntaje } from "@/src/services/puntajes";
 
 export function HangmanGame() {
   const router = useRouter();
-  const {
-    playerName,
-    lives,
-    setLives,
-    score,
-    currentContent,
-    guessedLetters,
-    setGuessedLetters,
-    addTopPlayer,
-    resetGame,
-    nextContent,
-    setGameOver,
-    gameOver
-  } = useHangman();
+  const { session, username, loading: authLoading } = useAuth();
+  const { contenidos, loading, error, refreshAll } = useContent();
 
-  const [showTitleModal, setShowTitleModal] = useState(false);
-  const [showLetterModal, setShowLetterModal] = useState(false);
-  const [titleGuess, setTitleGuess] = useState('');
-  const [showGameOverModal, setShowGameOverModal] = useState(false);
+  if (authLoading || loading || error || !session || contenidos.length === 0) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusMessage
+          loading={authLoading || loading}
+          message={error ?? (!session ? "Iniciá sesión para jugar y guardar tu puntaje" : "No hay contenidos para jugar")}
+          actionText={error ? "REINTENTAR" : !session ? "INICIAR SESIÓN" : "VOLVER"}
+          onAction={error ? refreshAll : () => router.replace(!session ? ROUTES.LOGIN : ROUTES.HANGMAN)}
+        />
+      </SafeAreaView>
+    );
+  }
 
-  const getDisplayTitle = () => {
-    return currentContent.nombre
-      .split('')
-      .map(char => {
-        if (char === ' ') return ' ';
-        if (guessedLetters.includes(char.toUpperCase())) return char;
-        return '_';
-      })
-      .join(' ');
-  };
+  return <Partida jugador={username ?? "Jugador"} />;
+}
 
-  const isTitleCompleted = () => {
-    return currentContent.nombre
-      .split('')
-      .every(char => char === ' ' || guessedLetters.includes(char.toUpperCase()));
-  };
+/** Una partida: se monta cuando ya hay sesión y contenidos cargados. */
+function Partida({ jugador }: { jugador: string }) {
+  const router = useRouter();
+  const { contenidos } = useContent();
+  const juego = useHangmanGame(contenidos);
+  const [modal, setModal] = useState<"titulo" | "letra" | null>(null);
+  const [guardado, setGuardado] = useState<EstadoGuardado>("guardando");
 
-  const handleGameOver = () => {
-    if (!gameOver && playerName.trim()) {
-      addTopPlayer({ name: playerName, score });
-      setGameOver(true);
+  // El puntaje se guarda una sola vez: al perder todas las vidas o al salir de la partida.
+  const yaGuardado = useRef(false);
+  const ultimo = useRef({ puntaje: juego.puntaje, jugo: juego.jugo });
+  ultimo.current = { puntaje: juego.puntaje, jugo: juego.jugo };
+
+  const guardar = useCallback(async () => {
+    if (yaGuardado.current || !ultimo.current.jugo) return;
+    yaGuardado.current = true;
+    try {
+      await guardarPuntaje(ultimo.current.puntaje);
+      setGuardado("guardado");
+    } catch {
+      setGuardado("error");
     }
-    setShowGameOverModal(true);
-  };
-
-  const handleReturnToStart = () => {
-    setShowGameOverModal(false);
-    resetGame();
-    router.replace(ROUTES.HANGMAN);
-  };
-
-  const handleTitleGuess = () => {
-    if (titleGuess.trim().toLowerCase() === currentContent.nombre.toLowerCase()) {
-      setShowTitleModal(false);
-      setTitleGuess('');
-      nextContent();
-    } else {
-      const newLives = lives - 1;
-      setLives(newLives);
-      setShowTitleModal(false);
-      setTitleGuess('');
-      if (newLives <= 0) {
-        handleGameOver();
-      }
-    }
-  };
-
-  const handleLetterGuess = (letter: string) => {
-    if (!guessedLetters.includes(letter)) {
-      const newGuessedLetters = [...guessedLetters, letter];
-      setGuessedLetters(newGuessedLetters);
-
-      if (!currentContent.nombre.toUpperCase().includes(letter)) {
-        const newLives = lives - 1;
-        setLives(newLives);
-        if (newLives <= 0) {
-          setShowLetterModal(false);
-          handleGameOver();
-          return;
-        }
-      }
-    }
-    setShowLetterModal(false);
-  };
+  }, []);
 
   useEffect(() => {
-    if (isTitleCompleted() && guessedLetters.length > 0) {
-      setTimeout(() => {
-        nextContent();
-      }, 1000);
-    }
-  }, [guessedLetters]);
+    if (juego.estado === "fin") guardar();
+  }, [juego.estado, guardar]);
 
-  useEffect(() => {
-    if (lives <= 0 && !showGameOverModal) {
-      handleGameOver();
-    }
-  }, [lives]);
+  // Salir por el gesto o botón "atrás" del sistema también termina la partida y cuenta el puntaje.
+  useEffect(() => () => {
+    guardar();
+  }, [guardar]);
 
-  const renderHearts = () => {
-    return Array.from({ length: 5 }, (_, index) => (
-      <Ionicons
-        key={index}
-        name="heart"
-        size={24}
-        color={index < lives ? Colors.purpura : '#444'}
-      />
-    ));
+  const irAPuntajes = () => router.dismissTo(ROUTES.HANGMAN);
+
+  const salir = async () => {
+    await guardar();
+    irAPuntajes();
   };
+
+  const { actual } = juego;
+  if (!actual) return null;
+  const jugando = juego.estado === "jugando";
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <View style={styles.exitButton}>
-          <ActionButton
-            icon='arrow-back'
-            text='EXIT'
-            onPress={() => {
-              resetGame();
-              router.back();
-            }}
-            borderTopLeftColor={Colors.purpuraClaro} borderBottomRightColor={Colors.purpuraOscuro}
-          />
-        </View>
-
-        <View style={styles.heartsContainer}>
-          {renderHearts()}
-        </View>
-
-        <View style={styles.scoreContainer}>
-          <Text style={styles.playerText}>Player: {playerName}</Text>
-          <Text style={styles.scoreText}>Score: {score}</Text>
+        <ActionButton icon="exit-outline" text="SALIR" onPress={salir} textSize={10} />
+        <Hearts vidas={juego.vidas} />
+        <View style={styles.playerInfo}>
+          <TextPressStart2P style={styles.playerName} numberOfLines={1}>{jugador}</TextPressStart2P>
+          <TextPressStart2P style={styles.score}>PUNTOS: {juego.puntaje}</TextPressStart2P>
         </View>
       </View>
 
-      <View style={styles.border}>
-        <View style={styles.gameButtonsContainer}>
-          <ActionButton
-            icon=''
-            text='GUESS TITLE'
-            onPress={() => setShowTitleModal(true)}
-            borderTopLeftColor={Colors.purpuraClaro} borderBottomRightColor={Colors.purpuraOscuro}
-            size={12}
-          />
-
-          <ActionButton
-            icon=''
-            text='GUESS LETTER'
-            onPress={() => setShowLetterModal(true)}
-            borderTopLeftColor={Colors.purpuraClaro} borderBottomRightColor={Colors.purpuraOscuro}
-            size={12}
-          />
+      <ScrollView contentContainerStyle={styles.board}>
+        <View style={styles.actions}>
+          <ActionButton text="ADIVINAR" icon="create-outline" textSize={10} onPress={() => setModal("titulo")} disabled={!jugando} />
+          <ActionButton text="ADIVINAR LETRA" icon="text" textSize={10} onPress={() => setModal("letra")} disabled={!jugando} />
         </View>
 
-        <View style={styles.contentArea}>
-          <Image source={{ uri: String(currentContent.imageUrl) }} style={styles.contentImage} />
+        <View style={styles.messageArea}>
+          {juego.mensaje && (
+            <TextPressStart2P style={[styles.message, juego.mensaje.tipo === "error" ? styles.messageError : styles.messageOk]}>
+              {juego.mensaje.texto}
+            </TextPressStart2P>
+          )}
+        </View>
+
+        <View style={styles.imageContainer}>
+          <Image source={actual.imageUrl} style={styles.image} contentFit="cover" transition={200} />
         </View>
 
         <View style={styles.titleArea}>
-          <TextPressStart2P style={styles.titleDisplay}>
-            {getDisplayTitle()}
-          </TextPressStart2P>
+          <TitleDisplay titulo={actual.nombre} letras={juego.letras} revelado={juego.estado === "acierto"} />
         </View>
+      </ScrollView>
 
-        <Modal
-          visible={showTitleModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowTitleModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <TouchableOpacity
-                style={styles.closeButton}
-                onPress={() => setShowTitleModal(false)}
-              >
-                <Ionicons name="close" size={24} color="white" />
-              </TouchableOpacity>
-
-              <TextPressStart2P style={styles.modalTitle}>
-                Guess the Title
-              </TextPressStart2P>
-
-              <TextInput
-                style={styles.titleInput}
-                placeholder="Enter complete title"
-                placeholderTextColor="#999"
-                value={titleGuess}
-                onChangeText={setTitleGuess}
-                autoFocus={true}
-              />
-
-              <View style={styles.submitButtonTitle}>
-                <ActionButton
-                  icon=''
-                  text='SUBMIT GUESS'
-                  onPress={handleTitleGuess}
-                  borderTopLeftColor={Colors.purpuraClaro} borderBottomRightColor={Colors.purpuraOscuro}
-                />
-              </View>
-
-            </View>
-          </View>
-        </Modal>
-
-        <Modal
-          visible={showLetterModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={() => setShowLetterModal(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <TouchableOpacity
-                style={styles.closeButton}
-                onPress={() => setShowLetterModal(false)}
-              >
-                <Ionicons name="close" size={24} color="white" />
-              </TouchableOpacity>
-
-              <TextPressStart2P style={styles.modalTitle}>
-                Guess a Letter
-              </TextPressStart2P>
-
-              <View style={styles.alphabetGrid}>
-                {alphabet.map((letter) => (
-                  <TouchableOpacity
-                    key={letter}
-                    style={[
-                      styles.letterButton,
-                      guessedLetters.includes(letter) && styles.letterButtonDisabled
-                    ]}
-                    onPress={() => handleLetterGuess(letter)}
-                    disabled={guessedLetters.includes(letter)}
-                  >
-                    <TextPressStart2P style={[
-                      styles.letterButtonText,
-                      guessedLetters.includes(letter) && styles.letterButtonTextDisabled
-                    ]}>
-                      {letter}
-                    </TextPressStart2P>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          </View>
-        </Modal>
-
-        <Modal
-          visible={showGameOverModal}
-          transparent={true}
-          animationType="fade"
-          onRequestClose={handleReturnToStart}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={[styles.modalContent, { alignItems: 'center' }]}>
-              <TextPressStart2P style={[styles.modalTitle, { color: Colors.purpura }]}>
-                GAME OVER
-              </TextPressStart2P>
-
-              <Text style={[styles.playerText, { fontSize: 16, marginVertical: 10 }]}>
-                Player: {playerName}
-              </Text>
-
-              <Text style={[styles.scoreText, { fontSize: 20, fontWeight: 'bold', marginBottom: 20 }]}>
-                Score: {score}
-              </Text>
-
-              <TouchableOpacity
-                style={[styles.submitButton, { backgroundColor: Colors.verde }]}
-                onPress={handleReturnToStart}
-              >
-                <TextPressStart2P style={styles.submitButtonText}>
-                  RETURN TO START
-                </TextPressStart2P>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-      </View>
-
+      <GuessTitleModal visible={modal === "titulo"} onGuess={juego.adivinarTitulo} onClose={() => setModal(null)} />
+      <LetterPickerModal
+        visible={modal === "letra"}
+        letras={juego.letras}
+        onPick={juego.adivinarLetra}
+        onClose={() => setModal(null)}
+      />
+      <GameOverModal
+        visible={juego.estado === "fin"}
+        jugador={jugador}
+        puntaje={juego.puntaje}
+        guardado={guardado}
+        onContinue={irAPuntajes}
+      />
     </SafeAreaView>
   );
 }
@@ -313,154 +141,72 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.fondo,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 10,
-    gap: 50
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
   },
-  border: {
-    flex: 1,
+  playerInfo: {
+    alignItems: "flex-end",
+    flexShrink: 1,
+    gap: 6,
+  },
+  playerName: {
+    color: Colors.purpuraClaro,
+    fontSize: 10,
+  },
+  score: {
+    color: Colors.verde,
+    fontSize: 10,
+  },
+  board: {
+    flexGrow: 1,
     borderWidth: 4,
     borderColor: Colors.grisOscuro,
-    padding: 5,
+    borderRadius: 10,
     margin: 10,
-    borderRadius: 10,
+    padding: 12,
+    gap: 12,
   },
-  exitButton: {
-    flexDirection: 'row',
-    flex: 1,
-    maxWidth: 100,
+  actions: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    flexWrap: "wrap",
+    gap: 10,
   },
-  heartsContainer: {
-    flexDirection: 'row',
-    gap: 5,
+  messageArea: {
+    minHeight: 32,
+    justifyContent: "center",
   },
-  scoreContainer: {
-    alignItems: 'flex-end',
-    flex: 1,
-  },
-  playerText: {
-    color: 'white',
+  message: {
     fontSize: 10,
+    lineHeight: 16,
+    textAlign: "center",
   },
-  scoreText: {
-    color: 'white',
-    fontSize: 10,
+  messageOk: {
+    color: Colors.verde,
   },
-  gameButtonsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
+  messageError: {
+    color: "#FF6B6B",
   },
-  contentArea: {
-    flex: 1,
-    margin: 20,
-    backgroundColor: '#ccc',
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
+  imageContainer: {
+    alignSelf: "center",
+    width: "70%",
+    maxWidth: 280,
+    aspectRatio: 2 / 3,
+    backgroundColor: Colors.grisOscuro,
+    borderRadius: 8,
+    overflow: "hidden",
   },
-  contentImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 10,
+  image: {
+    width: "100%",
+    height: "100%",
   },
   titleArea: {
     backgroundColor: Colors.grisOscuro,
-    marginHorizontal: 20,
-    marginBottom: 20,
-    padding: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  titleDisplay: {
-    color: 'white',
-    fontSize: 18,
-    textAlign: 'center',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: Colors.fondo,
-    borderWidth: 3,
-    borderColor: Colors.purpura,
-    borderRadius: 10,
-    padding: 30,
-    width: '85%',
-    maxWidth: 400,
-    position: 'relative',
-  },
-  closeButton: {
-    position: 'absolute',
-    top: 15,
-    right: 15,
-    zIndex: 1,
-  },
-  modalTitle: {
-    color: 'white',
-    fontSize: 16,
-    textAlign: 'center',
-    marginBottom: 20,
-    marginTop: 10,
-  },
-  titleInput: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderColor: Colors.purpura,
-    color: 'white',
-    fontSize: 16,
-    padding: 15,
-    marginBottom: 20,
-    borderRadius: 5,
-  },
-  submitButtonTitle: {
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    alignSelf: 'center',
-  },
-  submitButton: {
-    backgroundColor: Colors.purpura,
-    borderWidth: 3,
-    borderColor: Colors.purpuraOscuro,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    alignSelf: 'center',
-  },
-  submitButtonText: {
-    color: 'white',
-    fontSize: 12,
-  },
-  alphabetGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  letterButton: {
-    backgroundColor: Colors.purpura,
-    borderWidth: 2,
-    borderColor: Colors.purpuraOscuro,
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 5,
-  },
-  letterButtonDisabled: {
-    backgroundColor: '#444',
-    borderColor: '#666',
-  },
-  letterButtonText: {
-    color: 'white',
-    fontSize: 12,
-  },
-  letterButtonTextDisabled: {
-    color: '#999',
+    padding: 16,
+    borderRadius: 8,
   },
 });

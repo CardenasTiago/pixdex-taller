@@ -1,5 +1,3 @@
-import { IGeneroContenidoAudiovisual } from "./generosContenidoAudiovisual";
-import { ITipoContenidoAudiovisual } from "./tiposContenidoAudiovisual";
 
 export interface IContenidoAudiovisual {
   id: number;
@@ -10,14 +8,6 @@ export interface IContenidoAudiovisual {
   imageUrl: string | number;
 }
 
-export interface ContenidoAudiovisual {
-  id: number;
-  nombre: string;
-  descripcion: string;
-  generos: IGeneroContenidoAudiovisual[];
-  tipoId: ITipoContenidoAudiovisual;
-  imageUrl: string | number;
-}
 
 export const contenidosAudiovisuales: IContenidoAudiovisual[] = [
   {

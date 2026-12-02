@@ -1,50 +1,84 @@
-# Welcome to your Expo app 👋
+# Pixdex
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App de Expo (React Native + Expo Router) para explorar series, películas y animes y jugar al **Desafío del Ahorcado**, con inicio de sesión y un ranking de mejores puntajes en tiempo real usando **Supabase**.
 
-## Get started
+## Funcionalidades
 
-1. Install dependencies
+- **Home**: tres listas de contenidos agrupados por tipo, banners de juegos, botón de filtro y botón de iniciar/cerrar sesión.
+- **Filtro**: sin nada tildado se muestra todo; dentro de cada sección los filtros se combinan con OR y entre secciones con AND. Los cambios sólo se aplican con "Aplicar filtros" y el modal conserva los filtros aplicados.
+- **Detalle** de cada contenido.
+- **Autenticación** (Supabase Auth, email y contraseña): registro con alias único, sesión persistente hasta cerrarla manualmente.
+- **Mejores puntajes**: top 10 del ahorcado que se actualiza en tiempo real (Supabase Realtime).
+- **Ahorcado**: 5 vidas, adivinar el título completo o letra por letra, un punto por título adivinado, y el puntaje se guarda al terminar o al salir.
 
-   ```bash
-   npm install
-   ```
+## Requisitos
 
-2. Start the app
+- Node.js 20 o superior y npm
+- Una cuenta gratuita en [Supabase](https://supabase.com)
+- Para probar en el celular: la app Expo Go, o un emulador de Android o iOS
 
-   ```bash
-    npx expo start
-   ```
+## Puesta en marcha
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+### 1. Instalar dependencias
 
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### 2. Crear y configurar el proyecto de Supabase
 
-## Learn more
+1. Crear un proyecto nuevo en el [dashboard de Supabase](https://supabase.com/dashboard).
+2. **Base de datos**: abrir *SQL Editor*, pegar el contenido de
+   [`supabase/migrations/20261202220000_perfiles_y_puntajes.sql`](supabase/migrations/20261202220000_perfiles_y_puntajes.sql) y ejecutarlo.
+   Esto crea:
+   - `profiles`: el alias público de cada usuario. Se completa automáticamente al registrarse, mediante un trigger sobre `auth.users`.
+   - `hangman_scores`: el puntaje de cada partida.
+   - Las políticas de Row Level Security: cualquiera puede leer el ranking, y cada usuario sólo puede guardar sus propios puntajes.
+   - La publicación de `hangman_scores` en Realtime.
 
-To learn more about developing your project with Expo, look at the following resources:
+   Con la [CLI de Supabase](https://supabase.com/docs/guides/local-development/cli/getting-started) también se puede hacer con `supabase link` y después `supabase db push`.
+3. **Auth**: en *Authentication > Sign In / Providers*, dejar habilitado *Email*. Si *Confirm email* está activado, cada usuario tiene que confirmar su email antes de poder ingresar.
+4. **Claves**: en *Project Settings > API Keys*, copiar la **Project URL** y la **publishable key** (`sb_publishable_...`). La legacy `anon` también sirve.
+   Nunca usar la `secret` / `service_role` key en la app.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### 3. Variables de entorno
 
-## Join the community
+Copiar el ejemplo y completarlo con los datos del paso anterior:
 
-Join our community of developers creating universal apps.
+```bash
+cp .env.example .env
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+| Variable | Descripción |
+| --- | --- |
+| `EXPO_PUBLIC_SUPABASE_URL` | Project URL de Supabase |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key (o la anon key) |
+| `EXPO_PUBLIC_API_URL` | URL del servidor de Expo que sirve las rutas `+api`. En web: `http://localhost:8081`. En un celular o emulador: la IP de la PC en la red, por ejemplo `http://192.168.0.10:8081` |
+
+El archivo `.env` está en `.gitignore`: **no se sube al repositorio**.
+
+### 4. Ejecutar
+
+```bash
+npx expo start          # escanear el QR con Expo Go, o presionar a (Android) / i (iOS)
+npx expo start --web    # versión web en http://localhost:8081
+```
+
+## Cómo se obtienen los datos
+
+- **Contenidos, tipos y géneros**: rutas API de Expo Router (`app/contenidos+api.ts`, `app/tipos+api.ts`, `app/generos+api.ts`), consumidas desde `src/services/servicios.ts` y compartidas con `ContentProvider`.
+- **Auth**: `src/services/auth.ts` y `AuthProvider` (`src/context/authContext.tsx`), que escucha `onAuthStateChange`.
+- **Puntajes**: `src/services/puntajes.ts`, para consultar el top 10, guardar un puntaje y suscribirse a Realtime. Lo usa el hook `useTopPuntajes`.
+
+## Estructura
+
+```
+app/                    rutas (Expo Router) y rutas +api
+src/components/         componentes reutilizables (hangman/ = componentes del juego)
+src/context/            AuthProvider y ContentProvider
+src/hooks/              useHangmanGame (lógica del juego), useTopPuntajes (ranking en tiempo real)
+src/screens/            pantallas
+src/services/           acceso a la API y a Supabase
+src/utils/              lógica pura: filtros y reglas del ahorcado
+supabase/migrations/    esquema de la base de datos
+```

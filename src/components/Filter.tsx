@@ -1,206 +1,121 @@
-import React, { useState } from "react";
-import {
-    Modal,
-    View,
-    Text,
-    StyleSheet,
-    ScrollView,
-    TouchableOpacity,
-    SafeAreaView,
-} from "react-native";
+import React, { useEffect, useState } from "react";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors } from "@/src/constants/constants";
-import { generosContenidoAudiovisual } from "@/src/data/generosContenidoAudiovisual";
-import { tiposContenidoAudiovisual } from "@/src/data/tiposContenidoAudiovisual";
+import { useContent } from "@/src/context/contentContext";
+import { alternar, Filtros, FILTROS_VACIOS } from "@/src/utils/filtros";
 import { TextPressStart2P } from "./Font";
 import { ActionButton } from "./ActionButton";
+import { ModalFrame } from "./ModalFrame";
 
 type FilterModalProps = {
     visible: boolean;
+    /** Filtros aplicados actualmente: el modal arranca mostrando este estado. */
+    filtrosAplicados: Filtros;
+    onApply: (filtros: Filtros) => void;
+    /** Cerrar con la cruz o tocando afuera descarta los cambios. */
     onClose: () => void;
-    onApply: (filters: FiltersState) => void;
-    initialFilters?: FiltersState;
 };
 
-type FiltersState = {
-    contentTypes: {
-        [id: number]: boolean;
-    };
-    genres: {
-        [id: number]: boolean;
-    };
-};
+type CheckboxProps = { label: string; checked: boolean; onPress: () => void; compact?: boolean };
 
-export const FilterModal = ({
-    visible,
-    onClose,
-    onApply,
-    initialFilters
-}: FilterModalProps) => {
-    const [filters, setFilters] = useState<FiltersState>(initialFilters || {
-        contentTypes: tiposContenidoAudiovisual.reduce((acc, tipo) => {
-            acc[tipo.id] = true;
-            return acc;
-        }, {} as FiltersState["contentTypes"]),
-        genres: generosContenidoAudiovisual.reduce((acc, genero) => {
-            acc[genero.id] = false;
-            return acc;
-        }, {} as FiltersState["genres"]),
-    });
+const Checkbox = ({ label, checked, onPress, compact }: CheckboxProps) => (
+    <TouchableOpacity
+        style={[styles.checkboxRow, compact && styles.checkboxRowCompact]}
+        onPress={onPress}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked }}
+    >
+        <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+            {checked && <Ionicons name="checkmark" size={14} color="white" />}
+        </View>
+        <Text style={styles.checkboxLabel}>{label}</Text>
+    </TouchableOpacity>
+);
 
-    const toggleContentType = (id: number) => {
-        setFilters(prev => ({
-            ...prev,
-            contentTypes: {
-                ...prev.contentTypes,
-                [id]: !prev.contentTypes[id],
-            },
-        }));
-    };
+export const FilterModal = ({ visible, filtrosAplicados, onApply, onClose }: FilterModalProps) => {
+    const { tipos, generos } = useContent();
+    const [borrador, setBorrador] = useState<Filtros>(filtrosAplicados);
 
-    const toggleGenre = (id: number) => {
-        setFilters(prev => ({
-            ...prev,
-            genres: {
-                ...prev.genres,
-                [id]: !prev.genres[id],
-            },
-        }));
-    };
+    // Cada vez que se abre, partir de los filtros aplicados (los cambios sin aplicar se descartan).
+    useEffect(() => {
+        if (visible) setBorrador(filtrosAplicados);
+    }, [visible, filtrosAplicados]);
 
     const handleApply = () => {
-        onApply(filters);
+        onApply(borrador);
         onClose();
     };
 
     return (
-        <Modal visible={visible} transparent animationType="fade">
-            <SafeAreaView style={styles.overlay}>
-                <View style={styles.modal}>
-                    <View style={styles.header}>
-                        <TextPressStart2P style={styles.title}>FILTER CONTENT</TextPressStart2P>
-                        <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                            <Ionicons name="close" size={22} color="white" />
-                        </TouchableOpacity>
-                    </View>
+        <ModalFrame visible={visible} title="FILTRAR CONTENIDO" onClose={onClose}>
+            <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+                <TextPressStart2P style={styles.sectionTitle}>TIPOS DE CONTENIDO</TextPressStart2P>
+                {tipos.map((tipo) => (
+                    <Checkbox
+                        key={tipo.id}
+                        label={tipo.plural}
+                        checked={borrador.tipos.includes(tipo.id)}
+                        onPress={() => setBorrador((prev) => ({ ...prev, tipos: alternar(prev.tipos, tipo.id) }))}
+                    />
+                ))}
 
-                    <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 20 }}>
-                        <View style={styles.sectionHeader}>
-                            <TextPressStart2P style={styles.sectionTitle}>CONTENT TYPES</TextPressStart2P>
-                        </View>
-
-                        {tiposContenidoAudiovisual.map((tipo) => (
-                            <TouchableOpacity
-                                key={tipo.id}
-                                style={styles.checkboxRow}
-                                onPress={() => toggleContentType(tipo.id)}
-                            >
-                                <View style={[styles.checkbox, filters.contentTypes[tipo.id] && styles.checkboxChecked]}>
-                                    {filters.contentTypes[tipo.id] && (
-                                        <Ionicons name="checkmark" size={16} color="white" />
-                                    )}
-                                </View>
-                                <Text style={styles.checkboxLabel}>{tipo.plural}</Text>
-                            </TouchableOpacity>
-                        ))}
-
-                        <View style={[styles.sectionHeader, { marginTop: 20 }]}>
-                            <TextPressStart2P style={styles.sectionTitle}>GENRES</TextPressStart2P>
-                        </View>
-
-                        <View style={styles.genresContainer}>
-                            {generosContenidoAudiovisual.map((genero) => (
-                                <TouchableOpacity
-                                    key={genero.id}
-                                    style={styles.checkboxRowSmall}
-                                    onPress={() => toggleGenre(genero.id)}
-                                >
-                                    <View
-                                        style={[styles.checkbox, filters.genres[genero.id] && styles.checkboxChecked]}
-                                    >
-                                        {filters.genres[genero.id] && (
-                                            <Ionicons name="checkmark" size={14} color="white" />
-                                        )}
-                                    </View>
-                                    <Text style={styles.checkboxLabelSmall}>{genero.nombre}</Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                    </ScrollView>
-
-                    <View style={styles.footerRight}>
-                        <TouchableOpacity style={styles.cancelButton} onPress={onClose}>
-                            <TextPressStart2P style={styles.cancelText}>CANCEL</TextPressStart2P>
-                        </TouchableOpacity>
-                        <ActionButton icon={"filter"} text={"APPLY FILTERS"} onPress={handleApply} borderTopLeftColor={Colors.purpuraClaro} borderBottomRightColor={Colors.purpuraOscuro} />
-                    </View>
+                <TextPressStart2P style={[styles.sectionTitle, styles.sectionSpacing]}>GÉNEROS</TextPressStart2P>
+                <View style={styles.genresContainer}>
+                    {generos.map((genero) => (
+                        <Checkbox
+                            key={genero.id}
+                            compact
+                            label={genero.nombre}
+                            checked={borrador.generos.includes(genero.id)}
+                            onPress={() =>
+                                setBorrador((prev) => ({ ...prev, generos: alternar(prev.generos, genero.id) }))
+                            }
+                        />
+                    ))}
                 </View>
-            </SafeAreaView>
-        </Modal>
+            </ScrollView>
+
+            <View style={styles.footer}>
+                <ActionButton
+                    text="RESETEAR"
+                    icon="refresh"
+                    size={14}
+                    textSize={10}
+                    backgroundColor={Colors.grisOscuro}
+                    borderTopLeftColor="#666"
+                    borderBottomRightColor="#222"
+                    onPress={() => setBorrador(FILTROS_VACIOS)}
+                />
+                <ActionButton text="APLICAR FILTROS" icon="filter" size={14} textSize={10} onPress={handleApply} />
+            </View>
+        </ModalFrame>
     );
 };
 
 const styles = StyleSheet.create({
-    overlay: {
-        flex: 1,
-        backgroundColor: "#000000AA",
-        justifyContent: "center",
-        alignItems: "center",
-    },
-    modal: {
-        width: "85%",
-        maxHeight: "80%",
-        backgroundColor: Colors.fondo,
-        borderRadius: 8,
-        padding: 16,
-        borderWidth: 2,
-        borderColor: "#444",
-    },
-    header: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        marginBottom: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: Colors.purpura,
-        paddingBottom: 8,
-    },
-    title: {
-        color: "#fff",
-        fontSize: 18,
-    },
-    closeButton: {
-        padding: 6,
-    },
     scroll: {
         flexGrow: 0,
     },
-    sectionHeader: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        marginBottom: 12,
+    scrollContent: {
+        paddingBottom: 16,
     },
     sectionTitle: {
-        color: "#39FF14",
-        fontSize: 12,
+        color: Colors.verde,
+        fontSize: 11,
+        marginBottom: 12,
     },
-    selectAllText: {
-        color: Colors.purpuraClaro,
-        fontSize: 10,
+    sectionSpacing: {
+        marginTop: 16,
     },
     checkboxRow: {
         flexDirection: "row",
         alignItems: "center",
         marginBottom: 10,
-        paddingVertical: 4,
     },
-    checkboxRowSmall: {
-        flexDirection: "row",
-        alignItems: "center",
+    checkboxRowCompact: {
         width: "50%",
-        marginBottom: 8,
-        paddingVertical: 2,
+        paddingRight: 4,
     },
     checkbox: {
         width: 20,
@@ -214,44 +129,24 @@ const styles = StyleSheet.create({
     },
     checkboxChecked: {
         backgroundColor: Colors.purpura,
-        borderColor: Colors.purpura,
     },
     checkboxLabel: {
         color: "white",
-        fontSize: 12,
-    },
-    checkboxLabelSmall: {
-        color: "white",
-        fontSize: 11,
+        fontSize: 13,
+        flexShrink: 1,
+        textTransform: "capitalize",
     },
     genresContainer: {
         flexDirection: "row",
         flexWrap: "wrap",
     },
-    footerRight: {
+    footer: {
         flexDirection: "row",
-        alignItems: "center",
-        marginRight: 5,
-    },
-    resetButton: {
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-    },
-    resetText: {
-        color: Colors.purpuraClaro,
-        fontSize: 10,
-        textDecorationLine: 'underline',
-    },
-    cancelButton: {
-        borderWidth: 2,
-        borderColor: "#555",
-        paddingVertical: 10,
-        paddingHorizontal: 16,
-        borderRadius: 4,
-        marginRight: 12,
-    },
-    cancelText: {
-        color: "white",
-        fontSize: 12,
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: 10,
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: Colors.grisOscuro,
     },
 });
